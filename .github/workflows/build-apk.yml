@@ -1,0 +1,64 @@
+name: Build AuraDiary Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Prepare AuraDiary web and config files
+        run: |
+          if [ ! -f package.json ]; then
+            npm init -y
+          fi
+
+          if [ ! -f capacitor.config.json ]; then
+            cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.auradiary.app",
+            "appName": "AuraDiary",
+            "webDir": "www",
+            "android": {
+              "allowMixedContent": true
+            }
+          }
+          EOF
+          fi
+
+          mkdir -p www
+          if [ ! -f www/index.html ]; then
+            if [ -f index.html ]; then
+              cp index.html www/index.html
+            elif [ -f auradiary.html ]; then
+              cp auradiary.html www/index.html
+            else
+              echo "ERROR: Could not find www/index.html, index.html, or auradiary.html"
+              exit 1
+            fi
+          fi
+
+      - name: Install Capacitor and sync Android project
+        run: |
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          if [ ! -d android ]; then
+            npx cap
